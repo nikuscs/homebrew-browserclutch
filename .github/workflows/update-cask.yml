@@ -1,0 +1,55 @@
+name: Update Cask
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number (without v prefix, e.g. 0.1.4)"
+        required: true
+        type: string
+      sha256:
+        description: "SHA256 hash of the DMG"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    name: Update Cask Version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Verify DMG exists
+        run: |
+          URL="https://github.com/nikuscs/browser-clutch/releases/download/v${{ inputs.version }}/BrowserClutch-${{ inputs.version }}.dmg"
+          HTTP_STATUS=$(curl -sL -o /dev/null -w "%{http_code}" "$URL")
+          if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
+            echo "::error::DMG not found at $URL (HTTP $HTTP_STATUS)"
+            exit 1
+          fi
+          echo "DMG verified at $URL"
+
+      - name: Update cask file
+        run: |
+          CASK_FILE="Casks/browserclutch.rb"
+          VERSION="${{ inputs.version }}"
+          SHA256="${{ inputs.sha256 }}"
+
+          sed -i "s/version \".*\"/version \"${VERSION}\"/" "$CASK_FILE"
+          sed -i "s/sha256 \".*\"/sha256 \"${SHA256}\"/" "$CASK_FILE"
+
+          echo "Updated cask to version ${VERSION}"
+          cat "$CASK_FILE"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Casks/browserclutch.rb
+          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          git commit -m "Update browserclutch to ${{ inputs.version }}"
+          git push
