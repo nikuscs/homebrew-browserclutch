@@ -12,13 +12,15 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   update:
     name: Update Cask Version
     runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v6
